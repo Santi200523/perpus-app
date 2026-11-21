@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\MemberController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -31,5 +32,6 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::resource('buku', BookController::class);
+Route::resource('members', MemberController::class);
 
 require __DIR__.'/auth.php';
