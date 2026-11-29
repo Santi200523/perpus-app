@@ -1,7 +1,8 @@
 ﻿<script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { ref, watch, onBeforeUnmount } from 'vue';
+import axios from 'axios';
 
 const props = defineProps({
     books: Object,
@@ -13,25 +14,42 @@ const props = defineProps({
 
 const page = usePage();
 const keyword = ref(props.search);
+const displayedBooks = ref(props.books.data || []);
+const loading = ref(false);
+const errorMessage = ref('');
+let timer = null;
 
-watch(() => props.search, (value) => {
-    keyword.value = value ?? '';
+watch(keyword, (value) => {
+    clearTimeout(timer);
+
+    timer = setTimeout(async () => {
+        loading.value = true;
+        errorMessage.value = '';
+
+        try {
+            const response = await axios.get('/ajax/buku', {
+                params: { search: value }
+            });
+
+            displayedBooks.value = response.data;
+        } catch (error) {
+            errorMessage.value = 'Gagal mengambil data buku.';
+            console.error(error);
+        } finally {
+            loading.value = false;
+        }
+    }, 800);
 });
-
-function cariBuku() {
-    router.get(route('buku.index'), {
-        search: keyword.value,
-    }, {
-        preserveState: true,
-        replace: true,
-    });
-}
 
 function hapusBuku(id) {
     if (confirm('Yakin ingin menghapus buku ini?')) {
         router.delete(route('buku.destroy', id));
     }
 }
+
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+});
 </script>
 
 <template>
@@ -56,19 +74,19 @@ function hapusBuku(id) {
 
                 <input
                     v-model="keyword"
-                    @keyup.enter="cariBuku"
                     type="text"
-                    placeholder="Cari kode, judul, atau pengarang..."
+                    placeholder="Cari kode, judul, pengarang, atau penerbit..."
                     class="rounded border border-gray-300 px-3 py-2"
                 />
-
-                <button
-                    @click="cariBuku"
-                    class="rounded bg-gray-700 px-4 py-2 text-white"
-                >
-                    Cari
-                </button>
             </div>
+
+            <p v-if="loading" class="mb-3 text-blue-600">
+                Sedang mencari buku...
+            </p>
+
+            <p v-if="errorMessage" class="mb-3 text-red-600">
+                {{ errorMessage }}
+            </p>
 
             <div class="overflow-x-auto">
                 <table class="w-full border-collapse border border-gray-300">
@@ -84,7 +102,7 @@ function hapusBuku(id) {
                     </thead>
 
                     <tbody>
-                        <tr v-for="book in books.data" :key="book.id">
+                        <tr v-for="book in displayedBooks" :key="book.id">
                             <td class="border p-2">{{ book.kode_buku }}</td>
                             <td class="border p-2">{{ book.judul }}</td>
                             <td class="border p-2">{{ book.pengarang }}</td>
@@ -109,7 +127,7 @@ function hapusBuku(id) {
                             </td>
                         </tr>
 
-                        <tr v-if="books.data.length === 0">
+                        <tr v-if="!loading && displayedBooks.length === 0">
                             <td colspan="6" class="border p-4 text-center">
                                 Data buku tidak ditemukan.
                             </td>
@@ -118,27 +136,10 @@ function hapusBuku(id) {
                 </table>
             </div>
 
-            <div class="mt-4 flex items-center gap-2">
-                <Link
-                    v-if="books.prev_page_url"
-                    :href="books.prev_page_url"
-                    class="rounded border px-3 py-2"
-                >
-                    Sebelumnya
-                </Link>
-
-                <span>
-                    Halaman {{ books.current_page }} dari {{ books.last_page }}
-                </span>
-
-                <Link
-                    v-if="books.next_page_url"
-                    :href="books.next_page_url"
-                    class="rounded border px-3 py-2"
-                >
-                    Berikutnya
-                </Link>
-            </div>
+            <p class="mt-3 text-sm text-gray-600">
+                Jumlah hasil: {{ displayedBooks.length }} buku
+            </p>
         </div>
     </AuthenticatedLayout>
 </template>
+

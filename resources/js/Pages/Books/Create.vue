@@ -1,6 +1,8 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { useForm, Link } from '@inertiajs/vue3';
+import axios from 'axios';
+import { ref, watch } from 'vue';
 
 // Mengelola nilai input dan pesan validasi
 const form = useForm({
@@ -12,6 +14,38 @@ const form = useForm({
     stok: 0,
 });
 
+
+// Validasi kode buku secara realtime
+const pesanKode = ref('');
+const statusKode = ref('');
+let timerKode = null;
+
+watch(() => form.kode_buku, (kode) => {
+    clearTimeout(timerKode);
+    pesanKode.value = '';
+    statusKode.value = '';
+
+    if (!kode.trim()) return;
+
+    timerKode = setTimeout(async () => {
+        try {
+            const response = await axios.get(route('books.cek-kode'), {
+                params: { kode_buku: kode }
+            });
+
+            if (response.data.tersedia) {
+                statusKode.value = 'tersedia';
+                pesanKode.value = 'Kode buku tersedia.';
+            } else {
+                statusKode.value = 'digunakan';
+                pesanKode.value = 'Kode buku sudah digunakan.';
+            }
+        } catch (error) {
+            pesanKode.value = 'Gagal memeriksa kode buku.';
+            statusKode.value = 'error';
+        }
+    }, 400);
+}, { flush: 'post' });
 // Mengirim data ke BookController
 function submit() {
     form.post(route('buku.store'));
@@ -31,6 +65,12 @@ function submit() {
                         type="text"
                         class="w-full border rounded p-2"
                     />
+                    <p
+                        v-if="pesanKode"
+                        :class="statusKode === 'tersedia' ? 'text-green-600' : 'text-red-600'"
+                    >
+                        {{ pesanKode }}
+                    </p>
                     <span class="text-red-600">
                         {{ form.errors.kode_buku }}
                     </span>

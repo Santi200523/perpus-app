@@ -27,6 +27,18 @@ class BookController extends Controller
         ]);
     }
 
+
+    public function cekKode(Request $request)
+    {
+        $kode = trim($request->query('kode_buku', ''));
+
+        $tersedia = $kode !== ''
+            && !Book::where('kode_buku', $kode)->exists();
+
+        return response()->json([
+            'tersedia' => $tersedia,
+        ]);
+    }
     public function create()
     {
         return inertia('Books/Create');
@@ -86,3 +98,4 @@ class BookController extends Controller
             ->with('success', 'Buku berhasil dihapus.');
     }
 }
+
