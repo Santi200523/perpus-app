@@ -101,3 +101,8 @@ require __DIR__.'/auth.php';
 
 
 
+
+Route::middleware('auth')->group(function () {
+    Route::resource('loans', \App\Http\Controllers\LoanController::class)
+        ->only(['index', 'create', 'store']);
+});
