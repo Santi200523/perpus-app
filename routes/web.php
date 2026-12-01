@@ -1,6 +1,7 @@
-﻿<?php
+<?php
 
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\DashboardController;
 use App\Models\Book;
 use App\Models\Member;
 use App\Http\Controllers\MemberController;
@@ -18,9 +19,9 @@ Route::get('/', function () {
     ]);
 });
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])
@@ -105,4 +106,7 @@ require __DIR__.'/auth.php';
 Route::middleware('auth')->group(function () {
     Route::resource('loans', \App\Http\Controllers\LoanController::class)
         ->only(['index', 'create', 'store']);
+
+    Route::patch('loans/{loan}/kembalikan', [\App\Http\Controllers\LoanController::class, 'kembalikan'])
+        ->name('loans.kembalikan');
 });

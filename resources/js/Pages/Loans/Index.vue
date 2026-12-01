@@ -1,12 +1,45 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
 defineProps({
     loans: Object,
 });
 
 const page = usePage();
+const processingId = ref(null);
+
+function kembalikan(loan) {
+    if (loan.status === 'dikembalikan' || processingId.value !== null) {
+        return;
+    }
+
+    if (!window.confirm('Apakah buku ini benar-benar akan dikembalikan?')) {
+        return;
+    }
+
+    processingId.value = loan.id;
+
+    router.patch(`/loans/${loan.id}/kembalikan`, {}, {
+        preserveScroll: true,
+        onFinish: () => {
+            processingId.value = null;
+        },
+    });
+}
+function formatTanggal(tanggal) {
+    if (!tanggal) return '-';
+
+    const date = new Date(tanggal);
+
+    return new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'Asia/Jakarta',
+    }).format(date);
+}
 </script>
 
 <template>
@@ -19,6 +52,13 @@ const page = usePage();
                 class="mb-4 rounded bg-green-100 p-3 text-green-800"
             >
                 {{ page.props.flash.success }}
+            </div>
+
+            <div
+                v-if="page.props.flash?.error"
+                class="mb-4 rounded bg-red-100 p-3 text-red-800"
+            >
+                {{ page.props.flash.error }}
             </div>
 
             <div class="mb-4">
@@ -40,7 +80,10 @@ const page = usePage();
                             <th class="border p-2">Buku</th>
                             <th class="border p-2">Tanggal Pinjam</th>
                             <th class="border p-2">Rencana Kembali</th>
+                            <th class="border p-2">Tanggal Kembali</th>
+                            <th class="border p-2">Denda</th>
                             <th class="border p-2">Status</th>
+                            <th class="border p-2">Aksi</th>
                         </tr>
                     </thead>
 
@@ -59,11 +102,25 @@ const page = usePage();
                                 {{ loan.book?.judul ?? '-' }}
                             </td>
                             <td class="border p-2">
-                                {{ loan.tanggal_pinjam }}
+                                {{ formatTanggal(loan.tanggal_pinjam) }}
                             </td>
                             <td class="border p-2">
-                                {{ loan.tanggal_kembali_rencana }}
+                                {{ formatTanggal(loan.tanggal_kembali_rencana) }}
                             </td>
+                            <td class="border p-2">
+                                {{ formatTanggal(loan.tanggal_kembali) }}
+                            </td>
+                            <td class="border p-2">
+    <span
+        v-if="loan.status === 'dipinjam' && loan.hari_terlambat > 0"
+        class="font-semibold text-red-600"
+    >
+        Terlambat {{ loan.hari_terlambat }} hari (Rp{{ Number(loan.perkiraan_denda).toLocaleString('id-ID') }})
+    </span>
+    <span v-else class="font-semibold text-gray-700">
+        Rp{{ Number(loan.status === 'dikembalikan' ? loan.denda : 0).toLocaleString('id-ID') }}
+    </span>
+</td>
                             <td class="border p-2">
                                 <span
                                     :class="loan.status === 'dipinjam'
@@ -73,10 +130,26 @@ const page = usePage();
                                     {{ loan.status }}
                                 </span>
                             </td>
+                            <td class="border p-2">
+                                <button
+                                    v-if="loan.status === 'dipinjam'"
+                                    @click="kembalikan(loan)"
+                                    :disabled="processingId !== null"
+                                    class="rounded bg-green-600 px-3 py-2 text-white disabled:opacity-50"
+                                >
+                                    {{ processingId === loan.id
+                                        ? 'Memproses...'
+                                        : 'Kembalikan' }}
+                                </button>
+
+                                <span v-else class="text-gray-500">
+                                    Selesai
+                                </span>
+                            </td>
                         </tr>
 
                         <tr v-if="loans.data.length === 0">
-                            <td colspan="7" class="border p-4 text-center">
+                            <td colspan="10" class="border p-4 text-center">
                                 Belum ada data peminjaman.
                             </td>
                         </tr>
